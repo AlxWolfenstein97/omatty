@@ -12,30 +12,28 @@ squint-land, and reading kernel logs on Ctrl+Alt+F3 after the desktop has gone
 away. Big fat Terminus clamps whip the TTY like a proper bitmap console.
 
 **GPU passthrough / vm-curator:** when the card returns from a VM, fbcon often
-resets to a tiny default *before* SDDM. `systemd-vconsole-setup` frequently
+resets to a tiny default before the login greeter. `systemd-vconsole-setup` can
 skips busy VTs (“All allocated virtual consoles are busy”). OmaTTY’s DRM
 `card*` udev rule re-runs `setfont` from your `FONT=` on the **active** VT
-(plus best-effort `setfont -C` on tty1–N — **no `chvt`**). That keeps SDDM’s
+(plus best-effort `setfont -C` on tty1–N — **no `chvt`**). That keeps the
 login VT alone so the greeter still works after a hop. Family
 `arm-all-family.sh` installs that udev (`--with-drm-reapply`); family wipe /
 `uninstall.sh --yes` remove it.
 
 Observed on host after a few reboots and passthrough hops: **every getty ends
-up fat and SDDM still comes up** — the active poke plus `-C` attempts are
+up fat and the greeter still comes up** — the active poke plus `-C` attempts are
 enough in practice; a `chvt` sweep is not worth breaking the login path.
 Other VTs may look small for a beat right after modeset; after settle / a
 visit / the next boot they match. After a normal reboot, `vconsole.conf`
 makes them all large from the start.
 
-Opt-in only with the greeter **stopped** (nested VM / console-only tests):
-`omatty reapply --all-vts` or `OMATTY_REAPPLY_ALL=1` (refused if SDDM /
-a graphical session is up). Appearance → Extenders → TTYFont / plain `omatty reapply` stay
-SDDM-safe. Brief tiny flash mid-modeset is still possible.
+Opt-in only with the greeter/graphical session **stopped** (nested VM / console-only tests):
+`omatty reapply --all-vts` or `OMATTY_REAPPLY_ALL=1` (refused if a greeter/graphical session is up).
+Appearance → Extenders → TTYFont / plain `omatty reapply` stay greeter-safe. Brief tiny flash mid-modeset is still possible.
 
 **Pairing:** [OmaVT](https://github.com/AlxWolfenstein97/omavt) can retint the
 console palette live when you hop to a TTY (kernel `vt.default_*` via a
-limine-entry-tool drop-in — apply is a bit slow because it rebuilds Limine
-entries for the *next* cold boot as well). Fat face here, theme colors there.
+boot entry/cmdline plumbing for the *next* boot as well). Fat face here, theme colors there.
 
 Stock Omarchy never sets a console font. Recent
 [archinstall](https://github.com/archlinux/archinstall) builds expose a
@@ -46,7 +44,7 @@ hundreds of codepage relics and a uselessly huge carousel.
 
 OmaTTY keeps a curated Terminus-first set, pulls `terminus-font` on install so
 every tile is a **real** mockup (no “pick blind, install later” dance), and
-applies with sudo the same way Appearance → Unlock and Appearance → Extenders → Boot do.
+applies with explicit sudo in an interactive terminal (same pattern as other Appearance extenders).
 
 ## Goals (and honest limits)
 
@@ -96,7 +94,7 @@ faster than applying each one and hopping to Ctrl+Alt+F3. Pair with
 Same getty script as [OmaVT](https://github.com/AlxWolfenstein97/omavt) — banner,
 `omarchy` login, `~ > sudo …/single-gpu-start.sh` — but every cell is a **real
 console glyph** from the PSF you are picking. Layout from a QEMU default-TTY
-capture (nested Omarchy, SDDM off → **tty1**; no GPU passthrough so F-keys stay
+capture (nested Omarchy, greeter off → **tty1**; no GPU passthrough so F-keys stay
 on the host). Paint stays on the **stock VGA Default** palette so the carousel
 compares faces, not themes — [OmaVT](https://github.com/AlxWolfenstein97/omavt)
 owns `colors.toml` → VT color.
@@ -215,7 +213,7 @@ omarchy plugin enable io.github.alxwolfenstein97.omatty
 1. `bin/omatty-switcher` renders PNGs into `~/.cache/omarchy/omatty/previews/`,
    busts the image-selector thumbnail cache, then opens `omarchy-menu-images`.
 2. On selection, the menu launches Omarchy’s floating terminal running `omatty-set`
-   (same privilege pattern as Unlock): patches `/etc/vconsole.conf`, restarts
+   (explicit sudo): patches `/etc/vconsole.conf`, restarts
    `systemd-vconsole-setup`. Install / uninstall / arm-all / wipe use the same TTY.
 3. Install also drops the Starship TTY profile + bashrc snippet.
 
@@ -229,12 +227,12 @@ omatty show ter-v32b        # print patched vconsole.conf
 omatty set ter-v32b         # apply (sudo)
 omatty set ter-v32b --dry-run
 omatty reapply              # setfont again from current FONT= (sudo; active VT)
-omatty reapply --all-vts    # optional chvt sweep — only with SDDM stopped
-omatty clear                # pin default8x16 in conf+UKI, drop starship TTY wiring (sudo)
+omatty reapply --all-vts    # optional chvt sweep — only with greeter/graphical session stopped
+omatty clear                # remove OmaTTY console font config (pre-4.6 also pins default8x16), drop starship TTY wiring (sudo)
 omatty current
 ```
 
-Encrypted installs bake `FONT=` into the initramfs. `omatty set` and `omatty clear` run `limine-mkinitcpio` afterward — leave that sudo terminal open until it finishes. Wipe/`clear` leaves Arch `default8x16` in conf + UKI so the next boot stays stock-sized.
+Encrypted/LUKS installs can bake console font into the boot image. `omatty set` and `omatty clear` rebuild the boot image when needed (Omarchy 4.6: `omarchy-boot-rebuild`; older Limine setups: `limine-mkinitcpio`/mkinitcpio fallback) — leave that sudo terminal open until it finishes. On Omarchy 4.6, `clear` removes OmaTTY's managed `FONT=` line instead of pinning `default8x16`, so Omarchy's per-display console font sizing can apply.
 
 Want even larger glyphs on a live console without changing `FONT=`? `setfont -d`
 doubles whatever face is loaded (horizontal + vertical).
@@ -254,16 +252,16 @@ omatty install-drm
 omarchy plugin add https://github.com/AlxWolfenstein97/omatty.git --enable
 # install.sh TTY: pillow + terminus (scanned); optional DRM y/N (default N)
 # Appearance → Extenders → TTYFont appears without a shell restart
-# Pick ter-v32b → sudo terminal runs limine-mkinitcpio; Ctrl+Alt+F3 fat; reboot → LUKS/early TTY fat too
+# Pick ter-v32b → sudo terminal rebuilds boot image when needed; Ctrl+Alt+F3 fat; reboot → early TTY/LUKS fat too
 omatty current
-omatty reapply   # sudo — same helper udev uses (active VT; SDDM-safe)
+omatty reapply   # sudo — same helper udev uses (active VT; greeter-safe)
 
 # Optional VFIO path:
 #   omatty install-drm
 #   ls /etc/udev/rules.d/99-omatty-reapply.rules /usr/local/lib/omatty/reapply
 
 # plugin add alone + reboot → quiet restores wiring only; run install.sh / arm-all for deps/hooks
-# ./uninstall.sh --yes → full teardown (DRM udev, FONT= → default8x16, pkgs if unused)
+# ./uninstall.sh --yes → full teardown (optional DRM udev/helper, clear OmaTTY FONT= config, optional pkg drops if unused)
 # Interactive ./uninstall.sh → TTY prompts for optional pkg drop
 # Pillow drop with mangohud/goverlay installed → fails Required By; that is fine
 ```
@@ -273,7 +271,7 @@ omatty reapply   # sudo — same helper udev uses (active VT; SDDM-safe)
 | Action | What happens |
 |--------|----------------|
 | `omarchy plugin disable …` | Shell service stops. No theme-set hook — last `FONT=` / DRM reapply udev stay. |
-| `./uninstall.sh` then disable / remove | Menu, bashrc snippet, cache/state gone; OmaTTY-owned starship files removed (config dir kept if you left other files). Elevates `omatty clear` (pins `FONT=default8x16` into conf + UKI; `--yes` aborts plugin remove if that fails). Live gettys may stay large until reboot. Optional ledger `pkg drop`. |
+| `./uninstall.sh` then disable / remove | Menu, bashrc snippet, cache/state gone; OmaTTY-owned starship files removed (config dir kept if you left other files). Elevates `omatty clear` (clears OmaTTY-managed `FONT=`; on pre-4.6 also pins `default8x16` and refreshes boot image; `--yes` aborts plugin remove if that fails). Live gettys may keep the old face until reboot/reapply. Optional ledger `pkg drop`. |
 | `omarchy pkg drop python-pillow` | Optional — only if this install recorded pulling it; may fail/stay if something else still requires it. TTY y/N on uninstall. |
 | `omarchy pkg drop terminus-font` | Optional — only if this install recorded pulling it; may fail/stay if something else still requires it. |
 
@@ -307,7 +305,7 @@ bash ~/.config/omarchy/plugins/io.github.alxwolfenstein97.omatty/check.sh
 ## Credits
 
 - **Layout reference:** [`reference-tty-default.png`](reference-tty-default.png)
-  — QEMU getty on tty1 (SDDM off in a nested Omarchy VM). Same session script as
+  — QEMU getty on tty1 (greeter off in a nested Omarchy VM). Same session script as
   OmaVT; this plugin paints it with real PSF glyphs on **VGA Default** (palette
   theming is OmaVT’s job). Compare mockup (same stock face):
   [`preview-default8x16.png`](preview-default8x16.png). Hero:

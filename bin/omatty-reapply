@@ -108,7 +108,7 @@ push_console() {
 
 # --- opt-in: visit each getty (default refuses while greeter/Wayland is up) ---
 if (( all_vts )) && (( ! force_all_vts )); then
-  if [[ -d /run/sddm || -d /run/lightdm || -d /run/gdm ]] \
+  if [[ -d /run/sddm || -d /run/greetd || -d /run/lightdm || -d /run/gdm ]] \
       || compgen -G "/run/user/*/wayland-*" >/dev/null 2>&1; then
     note "refusing --all-vts while a greeter/graphical session is up (would steal the login VT)"
     all_vts=0

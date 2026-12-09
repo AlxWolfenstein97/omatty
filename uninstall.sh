@@ -19,14 +19,14 @@ menu_lock="$HOME/.local/state/omarchy/style-extenders/menu.lock"
 
 note() { printf 'omatty: %s\n' "$1"; }
 
-# Prefer sudo on a TTY (wipe-all / interactive). pkexec for GUI / non-TTY.
+# Prefer sudo on a TTY (wipe-all / interactive). No hanging prompts in noninteractive mode.
 elevate() {
   if { [[ -t 0 ]] || [[ -t 1 ]]; } && command -v sudo >/dev/null 2>&1; then
     sudo "$@"
-  elif command -v pkexec >/dev/null 2>&1; then
-    pkexec "$@"
   elif command -v sudo >/dev/null 2>&1; then
-    sudo "$@"
+    sudo -n "$@"
+  elif command -v pkexec >/dev/null 2>&1 && [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
+    pkexec "$@"
   else
     return 127
   fi
@@ -113,11 +113,16 @@ omarchy-shell -q omarchy.menu refresh >/dev/null 2>&1 || true
 omarchy-shell -q shell rescanPlugins >/dev/null 2>&1 || true
 
 udev_teardown() {
-  note "removing DRM reapply udev (password once — sudo on TTY)"
+  local rule=/etc/udev/rules.d/99-omatty-reapply.rules
+  local helper=/usr/local/lib/omatty/reapply
+  if [[ ! -e $rule && ! -e $helper && ! -d /usr/local/lib/omatty ]]; then
+    return 0
+  fi
+  note "removing optional DRM reapply helper/rule (sudo if present)"
   if elevate /bin/sh -c 'rm -f /etc/udev/rules.d/99-omatty-reapply.rules; rm -f /usr/local/lib/omatty/reapply; rmdir /usr/local/lib/omatty 2>/dev/null || true; udevadm control --reload-rules >/dev/null 2>&1 || true'; then
-    note "DRM reapply udev removed"
+    note "DRM reapply helper/rule removed"
   else
-    note "udev teardown failed — remove 99-omatty-reapply.rules by hand"
+    note "DRM cleanup failed — remove manually: sudo rm -f /etc/udev/rules.d/99-omatty-reapply.rules /usr/local/lib/omatty/reapply && sudo udevadm control --reload-rules"
   fi
 }
 
@@ -129,10 +134,14 @@ else
 fi
 udev_teardown
 if elevate "$here/bin/omatty" clear; then
-  note "console font reset to default8x16 (conf + UKI)"
+  if [[ -f /usr/share/omarchy/install/provisioning/console-font.sh ]] || command -v omarchy-boot-rebuild >/dev/null 2>&1; then
+    note "OmaTTY console font config cleared (Omarchy 4.6 console font handling left in place)"
+  else
+    note "console font reset to default8x16 (conf + boot image)"
+  fi
   clear_ok=1
 else
-  note "clear failed — run: sudo $here/bin/omatty clear"
+  note "clear failed — run manually: sudo $here/bin/omatty clear"
 fi
 
 if ((${#pkgs_we_pulled[@]})); then

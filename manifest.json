@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "io.github.alxwolfenstein97.omatty",
   "name": "OmaTTY",
-  "version": "1.0.18",
+  "version": "1.0.19",
   "author": "AlxWolfenstein97",
   "license": "MIT",
-  "description": "Appearance \u2192 Extenders \u2192 TTYFont: TTY/console fonts with PSF mockups. Not broken \u2014 read the README to arm the Appearance menu after install.",
+  "description": "Appearance \u2192 Extenders \u2192 TTYFont: preview and apply real TTY console fonts (vconsole.conf) with PSF mockups.",
   "homepage": "https://github.com/AlxWolfenstein97/omatty",
   "repository": "https://github.com/AlxWolfenstein97/omatty",
   "kinds": [

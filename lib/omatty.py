@@ -1111,10 +1111,12 @@ def refresh_initramfs(
     quiet: bool = False,
     expect_stock_consolefont: bool = False,
 ) -> bool:
-    """Rebuild UKI/initramfs so early TTY / LUKS match vconsole FONT=.
+    """Rebuild boot image/initramfs so early TTY / LUKS match vconsole FONT=.
 
-    Do not capture builder stdout (pipe can deadlock). When
-    expect_stock_consolefont, require UKI consolefont bytes == STOCK_FONT_STEM.
+    Prefers Omarchy 4.6's omarchy-boot-rebuild (systemd-boot or Limine). Falls
+    back to legacy limine-mkinitcpio / mkinitcpio -P on older installs. Do not
+    capture builder stdout (pipe can deadlock). When expect_stock_consolefont,
+    require UKI consolefont bytes == STOCK_FONT_STEM.
     """
     if os.environ.get("OMATTY_SKIP_SETFONT") == "1":
         return True
@@ -1124,17 +1126,29 @@ def refresh_initramfs(
         return True
 
     builders: list[list[str]] = []
+    if shutil.which("omarchy-boot-rebuild"):
+        builders.append(["omarchy-boot-rebuild"])
     if shutil.which("limine-mkinitcpio"):
         builders.append(["limine-mkinitcpio"])
     if shutil.which("mkinitcpio"):
         builders.append(["mkinitcpio", "-P"])
+    # Deduplicate while preserving order (omarchy-boot-rebuild may wrap mkinitcpio).
+    seen: set[tuple[str, ...]] = set()
+    uniq: list[list[str]] = []
+    for cmd in builders:
+        key = tuple(cmd)
+        if key in seen:
+            continue
+        seen.add(key)
+        uniq.append(cmd)
+    builders = uniq
     if not builders:
         if not quiet:
-            note("no limine-mkinitcpio/mkinitcpio — rebuild initramfs by hand after FONT= changes")
+            note("no omarchy-boot-rebuild/mkinitcpio found — rebuild boot image by hand after FONT= changes")
         return True
 
     if not quiet:
-        note("rebuilding boot image so LUKS / early TTY match FONT= (may take a bit)…")
+        note("rebuilding boot image so early TTY / LUKS match FONT= (may take a bit)…")
 
     for cmd in builders:
         if quiet:
@@ -1154,17 +1168,20 @@ def refresh_initramfs(
             elif stock_ok is False:
                 if not quiet:
                     note(f"UKI consolefont is not {STOCK_FONT_STEM} after rebuild")
-                    note("  retry: sudo limine-mkinitcpio")
+                    retry = "sudo omarchy-boot-rebuild" if shutil.which("omarchy-boot-rebuild") else "sudo mkinitcpio -P"
+                    note(f"  retry: {retry}")
                 return False
             elif not quiet:
                 note("boot image refreshed (could not verify consolefont)")
         elif not quiet:
-            note(f"boot image refreshed ({cmd[-1] if cmd[-1] != '-P' else 'mkinitcpio -P'})")
+            label = "omarchy-boot-rebuild" if cmd[0] == "omarchy-boot-rebuild" else (" ".join(cmd))
+            note(f"boot image refreshed ({label})")
         return True
 
     if not quiet:
-        note("boot image not refreshed — early TTY may keep the old font until limine-mkinitcpio")
-        note("  later: sudo limine-mkinitcpio")
+        retry = "sudo omarchy-boot-rebuild" if shutil.which("omarchy-boot-rebuild") else "sudo mkinitcpio -P"
+        note("boot image not refreshed — early TTY may keep the old font until rebuilt")
+        note(f"  later: {retry}")
     return False
 
 
@@ -1416,8 +1433,20 @@ def pin_stock_font(text: str) -> str:
     return text
 
 
-def clear_vconsole_font(*, quiet: bool = False) -> None:
-    """Strip OmaTTY FONT= marks/faces and pin STOCK_FONT_STEM for the UKI bake."""
+def omarchy_46_consolefont_managed() -> bool:
+    # Omarchy 4.6+ sizes console fonts per display at provisioning/runtime.
+    # Don't pin default8x16 into vconsole.conf or require a stock UKI consolefont.
+    return Path("/usr/share/omarchy/install/provisioning/console-font.sh").is_file() or shutil.which("omarchy-boot-rebuild") is not None
+
+
+def clear_vconsole_font(*, quiet: bool = False) -> bool:
+    """Strip OmaTTY FONT= marks/faces. On pre-4.6 systems pin STOCK_FONT_STEM.
+
+    Returns True when vconsole.conf changed (or needed stock pin enforcement).
+    On Omarchy 4.6+ (per-display Terminus provisioning / omarchy-boot-rebuild),
+    leave FONT= absent after removing OmaTTY-managed lines so Omarchy's own
+    console/font behavior is not overridden by a default8x16 pin.
+    """
     existing = read_vconsole()
     cleaned = existing
     if VCONSOLE_START in existing:
@@ -1427,25 +1456,47 @@ def clear_vconsole_font(*, quiet: bool = False) -> None:
     cleaned, dropped = strip_managed_font_lines(cleaned)
     if dropped and not quiet:
         note(f"stripped managed FONT= ({', '.join(dropped)})")
-    cleaned = pin_stock_font(cleaned)
+    pin_stock = not omarchy_46_consolefont_managed()
+    if pin_stock:
+        cleaned = pin_stock_font(cleaned)
+    else:
+        # Remove stray empty lines left by stripped blocks; keep file stable.
+        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+        if cleaned and not cleaned.endswith("\n"):
+            cleaned += "\n"
+        elif not cleaned:
+            cleaned = existing if existing.endswith("\n") else existing + "\n"
     if cleaned == existing:
         if not quiet:
-            note(f"vconsole.conf already FONT={STOCK_FONT_STEM}")
-        return
+            if pin_stock:
+                note(f"vconsole.conf already FONT={STOCK_FONT_STEM}")
+            else:
+                note("vconsole.conf already clear of OmaTTY-managed FONT=")
+        return False
     write_vconsole(cleaned)
     after = read_vconsole()
     still = non_stock_managed_stems(after)
     if still:
         raise RuntimeError(f"FONT= still managed after clear: {', '.join(still)}")
-    if not re.search(rf"^FONT={re.escape(STOCK_FONT_STEM)}\s*$", after, re.M):
+    if pin_stock and not re.search(rf"^FONT={re.escape(STOCK_FONT_STEM)}\s*$", after, re.M):
         raise RuntimeError(f"FONT={STOCK_FONT_STEM} missing after clear")
     if not quiet:
-        note(f"vconsole.conf FONT={STOCK_FONT_STEM}")
+        if pin_stock:
+            note(f"vconsole.conf FONT={STOCK_FONT_STEM}")
+        else:
+            note("vconsole.conf cleared of OmaTTY-managed FONT= (no default8x16 pin on Omarchy 4.6+)")
+    return True
+
+
+def _consolefont_probe_enabled() -> bool:
+    # UKI consolefont byte checks only make sense on pre-4.6 limine-mkinitcpio
+    # systems where OmaTTY pinned default8x16 into vconsole.conf intentionally.
+    return (not omarchy_46_consolefont_managed()) and shutil.which("limine-mkinitcpio") is not None
 
 
 def cmd_clear(args: argparse.Namespace) -> int:
     try:
-        clear_vconsole_font(quiet=bool(args.quiet))
+        changed = clear_vconsole_font(quiet=bool(args.quiet))
     except Exception as error:  # noqa: BLE001
         if not args.quiet:
             note(f"could not clear vconsole FONT= ({error})")
@@ -1458,24 +1509,31 @@ def cmd_clear(args: argparse.Namespace) -> int:
     except OSError:
         pass
     # Live poke best-effort; next boot is the contract. OMATTY_CLEAR_CHVT=1 for chvt.
+    pin_stock = not omarchy_46_consolefont_managed()
     if os.environ.get("OMATTY_SKIP_SETFONT") != "1":
         chvt = os.environ.get("OMATTY_CLEAR_CHVT", "") == "1"
-        live_ok = apply_setfont(
-            STOCK_FONT_STEM,
-            restart_vconsole_setup=False,
-            force_all_vts=chvt,
-        )
-        if not args.quiet:
-            if live_ok:
-                note(
-                    f"live setfont {STOCK_FONT_STEM}"
-                    + (" (chvt sweep)" if chvt else " (reboot for all gettys)")
-                )
-            else:
-                note("live setfont missed — reboot after UKI refresh is enough")
+        if pin_stock:
+            live_ok = apply_setfont(
+                STOCK_FONT_STEM,
+                restart_vconsole_setup=False,
+                force_all_vts=chvt,
+            )
+            if not args.quiet:
+                if live_ok:
+                    note(
+                        f"live setfont {STOCK_FONT_STEM}"
+                        + (" (chvt sweep)" if chvt else " (reboot for all gettys)")
+                    )
+                else:
+                    note("live setfont missed — reboot after boot image refresh is enough")
+        elif not args.quiet and changed:
+            note("left live console font as-is (Omarchy 4.6 manages console fonts per display)")
+    # Avoid an expensive boot-image rebuild when nothing changed.
+    if not changed and not pin_stock:
+        return 0
     if not refresh_initramfs(
         quiet=bool(args.quiet),
-        expect_stock_consolefont=True,
+        expect_stock_consolefont=pin_stock and _consolefont_probe_enabled(),
     ):
         return 1
     try:
@@ -1483,15 +1541,15 @@ def cmd_clear(args: argparse.Namespace) -> int:
         still = non_stock_managed_stems(after)
     except Exception as error:  # noqa: BLE001
         if not args.quiet:
-            note(f"could not re-read vconsole.conf after UKI rebuild ({error})")
+            note(f"could not re-read vconsole.conf after boot image refresh ({error})")
         return 1
     if still:
         if not args.quiet:
-            note(f"FONT= changed during UKI rebuild ({', '.join(still)}) — clear failed")
+            note(f"FONT= changed during boot image refresh ({', '.join(still)}) — clear failed")
         return 1
-    if not re.search(rf"^FONT={re.escape(STOCK_FONT_STEM)}\s*$", after, re.M):
+    if pin_stock and not re.search(rf"^FONT={re.escape(STOCK_FONT_STEM)}\s*$", after, re.M):
         if not args.quiet:
-            note(f"FONT={STOCK_FONT_STEM} missing after UKI rebuild — clear failed")
+            note(f"FONT={STOCK_FONT_STEM} missing after boot image refresh — clear failed")
         return 1
     return 0
 
@@ -1813,7 +1871,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     clear = sub.add_parser(
         "clear",
-        help="Pin default8x16 in conf+UKI, drop starship TTY wiring (sudo)",
+        help="Remove OmaTTY console font config (and default8x16 pin on pre-4.6), drop starship TTY wiring (sudo)",
     )
     clear.add_argument("--quiet", action="store_true")
     clear.set_defaults(func=cmd_clear)
@@ -1826,7 +1884,7 @@ def build_parser() -> argparse.ArgumentParser:
     reapply.add_argument(
         "--all-vts",
         action="store_true",
-        help="chvt through tty1–N (only with SDDM stopped; refused if greeter/session is up)",
+        help="chvt through tty1–N (only with greeter/graphical session stopped)",
     )
     reapply.set_defaults(func=cmd_reapply)
 

@@ -93,7 +93,7 @@ chmod 755 "$here"/bin/* "$here/check.sh" \
 export OMATTY_PLUGIN_DIR="$here"
 
 # After GPU passthrough the DRM card comes back and fbcon often resets to a
-# tiny default *before* SDDM. Optional — not everyone does single-GPU VFIO.
+# tiny default before the login greeter. Optional — only for single-GPU/VFIO hops.
 # Quiet Service: passwordless only unless --with-drm-reapply (inline).
 # Arm later: ./install.sh --with-drm-reapply   or   omatty install-drm
 install_drm_reapply() {
@@ -445,5 +445,5 @@ if command -v omarchy >/dev/null 2>&1; then
 fi
 
 note "done — Appearance > Extenders > TTYFont, or '$here/bin/omatty switcher'"
-note "Appearance picker uses Omarchy's floating terminal for sudo on apply (like Unlock)"
+note "Appearance picker uses Omarchy's floating terminal for sudo on apply (explicit sudo)"
 exit 0
