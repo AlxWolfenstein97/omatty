@@ -1853,6 +1853,19 @@ def cmd_uninstall_menu(_: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_sunset(_: argparse.Namespace) -> int:
+    """Retire quietly: drop the menu row, and hand the TTY prompt to OmaVT.
+
+    The Starship TTY block is only removed when OmaVT already wrote its own, so
+    a user without OmaVT keeps a working prompt until they uninstall.
+    """
+    uninstall_menu_entry()
+    bashrc = paths()["bashrc"]
+    if bashrc.is_file() and "# omavt:start" in bashrc.read_text(encoding="utf-8"):
+        uninstall_starship_tty()
+    return 0
+
+
 def cmd_install_starship(_: argparse.Namespace) -> int:
     install_starship_tty()
     return 0
@@ -1904,6 +1917,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub.add_parser("install-menu", help="Add Appearance → Extenders → TTYFont + starship TTY profile").set_defaults(
         func=cmd_install_menu
+    )
+    sub.add_parser("sunset", help="Retire OmaTTY: drop the menu row, defer the TTY prompt to OmaVT").set_defaults(
+        func=cmd_sunset
     )
     sub.add_parser("uninstall-menu", help="Remove Appearance → Extenders → TTYFont + bashrc snippet").set_defaults(
         func=cmd_uninstall_menu

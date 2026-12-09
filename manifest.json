@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "io.github.alxwolfenstein97.omatty",
   "name": "OmaTTY",
-  "version": "1.0.19",
+  "version": "1.1.0",
   "author": "AlxWolfenstein97",
   "license": "MIT",
-  "description": "Appearance \u2192 Extenders \u2192 TTYFont: preview and live-apply TTY console fonts with PSF mockups (Omarchy 4.6 live-only; pre-4.6 can persist vconsole.conf).",
+  "description": "Retired: Omarchy 4.6 ships the Terminus console font itself. TTY colors and the Starship TTY prompt moved to OmaVT.",
   "homepage": "https://github.com/AlxWolfenstein97/omatty",
   "repository": "https://github.com/AlxWolfenstein97/omatty",
   "kinds": [
