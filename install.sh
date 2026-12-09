@@ -3,7 +3,7 @@
 # OmaTTY installer. Safe to re-run: menu written once (quiet skips rewrite when
 # // omatty:start markers already exist); starship TTY wiring on interactive
 # install-menu. Does NOT change /etc/vconsole.conf until you pick a font (sudo).
-# Pulls python-pillow + terminus-font so every curated tile is a real mockup.
+# Pulls python-pillow for mockup rendering; uses installed console fonts when present.
 #
 # Flags:
 #   --quiet   shell service: restore armed wiring; no package installs
@@ -200,8 +200,7 @@ pull_pkgs() {
 
 
 
-# Pillow rasterises real PSF glyphs; terminus-font ships the ter-v* faces the
-# carousel shows — install both before warming so every tile is a real mockup.
+# Pillow rasterises real PSF glyphs for the carousel mockups when available.
 # Interactive / --yes: pkg add in this TTY. Quiet Service skips pkgs (no_pkgs).
 if (( ! no_pkgs )); then
   pull_pkgs python-pillow || true

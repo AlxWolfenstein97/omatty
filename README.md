@@ -24,7 +24,7 @@ Stock Omarchy never sets a console font. Recent
 `terminus-font` is around). Dumping that whole list into the picker would be
 hundreds of codepage relics and a uselessly huge carousel.
 
-OmaTTY keeps a curated Terminus-first set, pulls `terminus-font` on install so
+OmaTTY keeps a curated Terminus-first set and uses `terminus-font` when present (no longer pulled by install on 4.6) so
 every tile is a **real** mockup (no “pick blind, install later” dance), and
 applies with explicit sudo in an interactive terminal (same pattern as other Appearance extenders).
 
@@ -231,17 +231,15 @@ doubles whatever face is loaded (horizontal + vertical).
 
 ```sh
 omarchy plugin add https://github.com/AlxWolfenstein97/omatty.git --enable
-# install.sh TTY: pillow + terminus (scanned); optional DRM y/N (default N)
+# install.sh installs python-pillow if missing for mockups.
 # Appearance → Extenders → TTYFont appears without a shell restart
-# Pick ter-v32b → sudo terminal rebuilds boot image when needed; Ctrl+Alt+F3 fat; reboot → early TTY/LUKS fat too
+# Pick a font → live apply on the current VT (Omarchy 4.6: live-only; no boot persistence)
 omatty current
 omatty reapply   # sudo — same helper udev uses (active VT; greeter-safe)
 
-# Optional VFIO path:
-#   ls /etc/udev/rules.d/99-omatty-reapply.rules /usr/local/lib/omatty/reapply
 
 # plugin add alone + reboot → quiet restores wiring only; run install.sh / arm-all for deps/hooks
-# ./uninstall.sh --yes → full teardown (clears OmaTTY config, removes legacy DRM helper/rule if present, optional pkg drops if unused)
+# ./uninstall.sh --yes → full teardown (clears OmaTTY config, removes legacy DRM helper/rule if present, optional pkg drops if unused; keeps terminus-font)
 # Interactive ./uninstall.sh → TTY prompts for optional pkg drop
 # Pillow drop with mangohud/goverlay installed → fails Required By; that is fine
 ```
