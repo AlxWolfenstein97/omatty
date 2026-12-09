@@ -56,33 +56,34 @@ ask_pkg_drop() {
   ((${#have[@]})) || return 0
   note "optional package drops — n / Enter keeps; pacman may refuse if still required"
   for pkg in "${have[@]}"; do
-    case $pkg in
-      python-pillow)
-        note "python-pillow — Appearance carousel mockups (shared); MangoHud/goverlay/Lutris may need it"
-        req=$(pacman -Qi python-pillow 2>/dev/null | awk -F': ' '/^Required By/{print $2}')
-        note "  pacman Required By: ${req:-none}"
-        ;;
-      python-numpy)
-        note "python-numpy — OmaCursor Adwaita remaps"
-        req=$(pacman -Qi python-numpy 2>/dev/null | awk -F': ' '/^Required By/{print $2}')
-        note "  pacman Required By: ${req:-none}"
-        ;;
-      terminus-font)
-        note "terminus-font — OmaTTY console faces"
-        ;;
-      adw-gtk-theme)
-        note "adw-gtk-theme — GTK theme Chroma paints over"
-        ;;
-      *)
-        note "package: $pkg"
-        ;;
-    esac
-    read -r -p "Drop $pkg? [y/N] " a || a=
-    case $a in
-      [yY]|[yY][eE][sS]) try_pkg_drop "$pkg" ;;
-      *) note "kept $pkg" ;;
-    esac
-  done
+      case $pkg in
+        python-pillow)
+          note "python-pillow — Appearance carousel mockups (shared); MangoHud/goverlay/Lutris may need it"
+          req=$(pacman -Qi python-pillow 2>/dev/null | awk -F': ' '/^Required By/{print $2}')
+          note "  pacman Required By: ${req:-none}"
+          ;;
+        python-numpy)
+          note "python-numpy — OmaCursor Adwaita remaps"
+          req=$(pacman -Qi python-numpy 2>/dev/null | awk -F': ' '/^Required By/{print $2}')
+          note "  pacman Required By: ${req:-none}"
+          ;;
+        terminus-font)
+          note "kept $pkg (console font package; not removed by OmaTTY)"
+          continue
+          ;;
+        adw-gtk-theme)
+          note "adw-gtk-theme — GTK theme Chroma paints over"
+          ;;
+        *)
+          note "package: $pkg"
+          ;;
+      esac
+      read -r -p "Drop $pkg? [y/N] " a || a=
+      case $a in
+        [yY]|[yY][eE][sS]) try_pkg_drop "$pkg" ;;
+        *) note "kept $pkg" ;;
+      esac
+    done
 }
 
 export OMATTY_PLUGIN_DIR="$here"

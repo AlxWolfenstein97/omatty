@@ -17,7 +17,6 @@ with_style_menu=0
 with_theme_hook=0
 arm_all=0
 assume_yes=0
-with_drm=0
 for arg in "$@"; do
   case $arg in
     --with-style-menu) with_style_menu=1 ;;
@@ -25,7 +24,6 @@ for arg in "$@"; do
     --yes|-y) assume_yes=1; arm_all=1 ;;
     --quiet) quiet=1; no_pkgs=1 ;;  # Service: no package installs; arm-all / interactive own deps
     --no-pkgs) no_pkgs=1 ;;
-    --with-drm-reapply|--with-drm) with_drm=1 ;;
   esac
 done
 
@@ -92,104 +90,32 @@ chmod 755 "$here"/bin/* "$here/check.sh" \
 
 export OMATTY_PLUGIN_DIR="$here"
 
-# After GPU passthrough the DRM card comes back and fbcon often resets to a
-# tiny default before the login greeter. Optional — only for single-GPU/VFIO hops.
-# Quiet Service: passwordless only unless --with-drm-reapply (inline).
-# Arm later: ./install.sh --with-drm-reapply   or   omatty install-drm
-install_drm_reapply() {
-  local helper_src="$here/bin/omatty-reapply"
-  local helper_dst="/usr/local/lib/omatty/reapply"
-  local rule_src="$here/udev/99-omatty-reapply.rules"
+# Legacy cleanup (4.5-era / old experimental DRM reapply): remove leftover
+# OmaTTY-owned helper/rule on update/reinstall if present. No new DRM wiring.
+legacy_drm_cleanup() {
   local rule_dst="/etc/udev/rules.d/99-omatty-reapply.rules"
-  [[ -f $helper_src && -f $rule_src ]] || return 0
-
-  if [[ -x $helper_dst ]] && cmp -s "$helper_src" "$helper_dst" 2>/dev/null \
-      && [[ -f $rule_dst ]] && cmp -s "$rule_src" "$rule_dst" 2>/dev/null; then
-    rm -f "$state/udev-skipped"
-    return 0
-  fi
-
+  local helper_dst="/usr/local/lib/omatty/reapply"
+  [[ -e $rule_dst || -e $helper_dst || -d /usr/local/lib/omatty ]] || return 0
   local script
-  script=$(cat <<EOF
+  script=$(cat <<'EOF'
 set -euo pipefail
-install -d -m 755 /usr/local/lib/omatty
-install -m 755 $(printf %q "$helper_src") $(printf %q "$helper_dst")
-install -m 644 $(printf %q "$rule_src") $(printf %q "$rule_dst")
+rm -f /etc/udev/rules.d/99-omatty-reapply.rules
+rm -f /usr/local/lib/omatty/reapply
+rmdir /usr/local/lib/omatty 2>/dev/null || true
 udevadm control --reload-rules >/dev/null 2>&1 || true
 EOF
 )
-
-  print_drm_header() {
-    printf '%s\n' 'OmaTTY — DRM font reapply (optional)'
-    printf '%s\n' 'io.github.alxwolfenstein97.omatty'
-    printf '%s\n' 'Appearance → Extenders → TTYFont — re-push FONT= after GPU passthrough / VFIO'
-    printf '%s\n' '────────────────────────────────'
-    printf '%s\n' 'Needs to install (sudo) — only useful if you hop GPUs to a VM:'
-    printf '%s\n' '  • /usr/local/lib/omatty/reapply — setfont helper for DRM card-add'
-    printf '%s\n' '  • /etc/udev/rules.d/99-omatty-reapply.rules — fires helper on GPU return'
-    printf '%s\n' '────────────────────────────────'
-    printf '%s\n' 'Skip if you never do single-GPU passthrough. Appearance → Extenders → TTYFont still works.'
-    printf '%s\n' ''
-  }
-
-  # Quiet: passwordless sudo only, or explicit --with-drm-reapply (inline).
-  if (( quiet )) && (( ! with_drm )); then
-    if sudo -n bash -c "$script" >/dev/null 2>&1; then
-      rm -f "$state/udev-skipped"
-      note "DRM reapply udev armed (passwordless sudo)"
-      return 0
-    fi
-    mkdir -p "$state"
-    touch "$state/udev-skipped"
-    warn "OmaTTY DRM reapply udev not armed (optional; single-GPU / VFIO only)"
-    warn "  later: $here/install.sh --with-drm-reapply"
-    warn "  or:    $here/bin/omatty install-drm"
-    return 0
+  if { [[ -t 0 ]] || [[ -t 1 ]]; } && command -v sudo >/dev/null 2>&1; then
+    sudo bash -c "$script" && note "removed legacy OmaTTY DRM reapply helper/rule" || warn "could not remove legacy DRM helper/rule; remove manually: sudo rm -f /etc/udev/rules.d/99-omatty-reapply.rules /usr/local/lib/omatty/reapply"
+  elif sudo -n bash -c "$script" >/dev/null 2>&1; then
+    note "removed legacy OmaTTY DRM reapply helper/rule"
+  else
+    warn "legacy OmaTTY DRM helper/rule present; remove manually: sudo rm -f /etc/udev/rules.d/99-omatty-reapply.rules /usr/local/lib/omatty/reapply"
   fi
-
-  if (( quiet )) && (( with_drm )); then
-    # --with-drm-reapply under quiet: inline sudo
-    if sudo bash -c "$script"; then
-      rm -f "$state/udev-skipped"
-      note "DRM reapply udev armed"
-    else
-      warn "DRM udev install failed — later: omatty install-drm"
-    fi
-    return 0
-  fi
-
-  # Interactive: ask unless --with-drm-reapply.
-  print_drm_header
-  if (( ! with_drm )); then
-    local ans=
-    if (( assume_yes )); then ans=N; else read -r -p "Install optional DRM reapply udev now? [y/N] " ans || true; fi
-    case $ans in
-      [yY]|[yY][eE][sS]) ;;
-      *)
-        mkdir -p "$state"
-        touch "$state/udev-skipped"
-        note "skipped DRM reapply udev — later: $here/install.sh --with-drm-reapply"
-        note "  or: $here/bin/omatty install-drm"
-        return 0
-        ;;
-    esac
-  fi
-  if sudo bash -c "$script"; then
-    rm -f "$state/udev-skipped" "$state/udev-prompted"
-    note "DRM card-add → setfont reapply armed (/etc/udev/rules.d/99-omatty-reapply.rules)"
-    return 0
-  fi
-  warn "OmaTTY could not install DRM reapply udev (sudo denied) — Appearance → Extenders → TTYFont still works live"
-  return 1
 }
+legacy_drm_cleanup || true
 
-# DRM y/N lives in pull_pkgs for normal interactive install.
-# --with-drm-reapply / omatty install-drm still force install_drm_reapply.
-if (( with_drm )); then
-  install_drm_reapply || true
-fi
-
-# Packages + optional DRM y/N in this TTY. Shared python-pillow claimed under
+# Packages in this TTY. Shared python-pillow claimed under
 # flock so parallel install.sh runs do not race a Pillow pull.
 pull_pkgs() {
   local -a missing=()
@@ -197,24 +123,11 @@ pull_pkgs() {
   local style_rt="${XDG_RUNTIME_DIR:-/tmp}/omarchy-style-extenders"
   local shared_ledger="$style_rt/shared-pkgs-claimed"
   local claim_tmp
-  local want_drm=0
-  local helper_src="$here/bin/omatty-reapply"
-  local helper_dst="/usr/local/lib/omatty/reapply"
-  local rule_src="$here/udev/99-omatty-reapply.rules"
-  local rule_dst="/etc/udev/rules.d/99-omatty-reapply.rules"
   mkdir -p "$style_rt" "$runtime_dir" "$state"
 
   for pkg in "$@"; do
     pacman -Q "$pkg" &>/dev/null || missing+=("$pkg")
   done
-
-  if [[ -f $helper_src && -f $rule_src ]] \
-      && [[ ! -f $rule_dst || ! -x $helper_dst ]] \
-      && [[ ! -f $state/udev-skipped ]] \
-      && (( ! with_drm )); then
-    want_drm=1
-  fi
-  # --with-drm-reapply forces install via install_drm_reapply; not this prompt.
 
   if ((${#missing[@]})); then
     claim_tmp=$(mktemp)
@@ -243,7 +156,7 @@ pull_pkgs() {
     missing=("${cleaned[@]}")
   fi
 
-  if ((${#missing[@]} == 0)) && (( ! want_drm )); then
+  if ((${#missing[@]} == 0)); then
     rm -f "$pkgs_stamp"
     return 0
   fi
@@ -255,20 +168,7 @@ pull_pkgs() {
 
   ((${#missing[@]})) && note "OmaTTY needs ${missing[*]} — Appearance → Extenders → TTYFont — console font mockups + FONT="
 
-  # Build optional DRM sudo body once (scanned — only if paths missing).
-  local drm_script=""
-  if (( want_drm )); then
-    drm_script=$(cat <<EOF
-set -euo pipefail
-install -d -m 755 /usr/local/lib/omatty
-install -m 755 $(printf %q "$helper_src") $(printf %q "$helper_dst")
-install -m 644 $(printf %q "$rule_src") $(printf %q "$rule_dst")
-udevadm control --reload-rules >/dev/null 2>&1 || true
-EOF
-)
-  fi
-
-  # Inline pkg add + optional DRM prompt (interactive or --yes). Prompts stay in this TTY.
+  # Inline pkg add (interactive or --yes). Prompts stay in this TTY.
   if ((${#missing[@]})); then
     printf '%s\n' "OmaTTY"
     printf '%s\n' "io.github.alxwolfenstein97.omatty"
@@ -278,7 +178,6 @@ EOF
     for pkg in "${missing[@]}"; do
       case $pkg in
         python-pillow) printf '  • %s — %s\n' "$pkg" 'draw Font PSF carousel mockups' ;;
-        terminus-font) printf '  • %s — %s\n' "$pkg" 'Terminus faces shown in Font' ;;
         *) printf '  • %s\n' "$pkg" ;;
       esac
     done
@@ -295,29 +194,6 @@ EOF
     done
     rm -f "$pkgs_stamp"
   fi
-  if (( want_drm )); then
-    printf '%s\n' ""
-    printf '%s\n' "Optional — DRM font reapply (single-GPU / VFIO only):"
-    printf '%s\n' "  • /usr/local/lib/omatty/reapply"
-    printf '%s\n' "  • /etc/udev/rules.d/99-omatty-reapply.rules"
-    printf '%s\n' "Skip if you never hop a GPU to a VM. Appearance → Extenders → TTYFont still works."
-    local ans=
-    if (( assume_yes )); then ans=N; else read -r -p "Install optional DRM reapply udev now? [y/N] " ans || true; fi
-    case $ans in
-      [yY]|[yY][eE][sS])
-        if sudo bash -c "$drm_script"; then
-          rm -f "$state/udev-skipped"
-          note "DRM reapply udev armed"
-        else
-          warn "DRM udev install failed — later: omatty install-drm"
-        fi
-        ;;
-      *)
-        touch "$state/udev-skipped"
-        note "skipped DRM reapply — later: omatty install-drm"
-        ;;
-    esac
-  fi
   return 0
 }
 
@@ -328,7 +204,7 @@ EOF
 # carousel shows — install both before warming so every tile is a real mockup.
 # Interactive / --yes: pkg add in this TTY. Quiet Service skips pkgs (no_pkgs).
 if (( ! no_pkgs )); then
-  pull_pkgs python-pillow terminus-font || true
+  pull_pkgs python-pillow || true
 fi
 
 if (( arm_style_menu )); then

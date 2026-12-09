@@ -11,25 +11,7 @@ wants a usable virtual console, HiDPI / 1440p+ glass where `default8x16` is
 squint-land, and reading kernel logs on Ctrl+Alt+F3 after the desktop has gone
 away. Big fat Terminus clamps whip the TTY like a proper bitmap console.
 
-**GPU passthrough / vm-curator:** when the card returns from a VM, fbcon often
-resets to a tiny default before the login greeter. `systemd-vconsole-setup` can
-skips busy VTs (“All allocated virtual consoles are busy”). OmaTTY’s DRM
-`card*` udev rule re-runs `setfont` from your `FONT=` on the **active** VT
-(plus best-effort `setfont -C` on tty1–N — **no `chvt`**). That keeps the
-login VT alone so the greeter still works after a hop. Family
-`arm-all-family.sh` installs that udev (`--with-drm-reapply`); family wipe /
-`uninstall.sh --yes` remove it.
-
-Observed on host after a few reboots and passthrough hops: **every getty ends
-up fat and the greeter still comes up** — the active poke plus `-C` attempts are
-enough in practice; a `chvt` sweep is not worth breaking the login path.
-Other VTs may look small for a beat right after modeset; after settle / a
-visit / the next boot they match. After a normal reboot, `vconsole.conf`
-makes them all large from the start.
-
-Opt-in only with the greeter/graphical session **stopped** (nested VM / console-only tests):
-`omatty reapply --all-vts` or `OMATTY_REAPPLY_ALL=1` (refused if a greeter/graphical session is up).
-Appearance → Extenders → TTYFont / plain `omatty reapply` stay greeter-safe. Brief tiny flash mid-modeset is still possible.
+**Note (Omarchy 4.6):** OmaTTY is now a **live-only / deprecated compatibility helper**. Omarchy 4.6 provisions console fonts per display at boot, so OmaTTY no longer persists boot font settings on 4.6. Use it only for quick live VT font preview/apply; for boot behavior, rely on Omarchy.
 
 **Pairing:** [OmaVT](https://github.com/AlxWolfenstein97/omavt) can retint the
 console palette live when you hop to a TTY (kernel `vt.default_*` via a
@@ -208,12 +190,13 @@ omarchy plugin enable io.github.alxwolfenstein97.omatty
 ```
 
 
-## Omarchy 4.6 status (important)
+## Omarchy 4.6 status (deprecated / live-only)
 
-- **Live apply works**: OmaTTY can still apply a console font to the current VT/session.
-- **Boot persistence is intentionally de-emphasized on Omarchy 4.6**: Omarchy 4.6 provisions console fonts per display during boot/startup, so a persisted OmaTTY `FONT=` fights the system. On 4.6, `omatty set` is live-only by design.
-- **Boot color flashes with OmaVT are expected**: OmaVT applies kernel VT colors early (cmdline), so you may see themed VT colors during boot transitions before Omarchy finishes console/font provisioning.
-- **Recommendation**: treat OmaTTY as a live/accessibility TTY-font helper on 4.6 (and use Omarchy's own console behavior for boot). If this remains messy across VM/greetd cases, deprecate/de-emphasize it in the family/theme blurbs.
+- **Deprecated on Omarchy 4.6.** Omarchy now provisions console fonts per display at boot; OmaTTY no longer fights this.
+- **What still works:** live font preview/apply in the current TTY/session (quick visualizer). Starship TTY profile still works but **OmaVT now owns/provides it** (OmaVT backs off if OmaTTY is present).
+- **What no longer happens on 4.6:** no boot-persistent `FONT=` writes, no boot-image rebuilds for font apply, no DRM reapply helper.
+- **Cleanup:** install/update/uninstall removes legacy OmaTTY DRM helper/rule if present (`/usr/local/lib/omatty/reapply`, `/etc/udev/rules.d/99-omatty-reapply.rules`). Uninstall does **not** drop `terminus-font`.
+- **Recommendation:** use Omarchy's native console font behavior for boot; use **OmaVT** for VT colors + TTY-safe starship. Keep OmaTTY uninstalled unless you specifically want a live font picker.
 
 ## How it works
 
@@ -244,15 +227,6 @@ On Omarchy 4.6, `omatty set` is intentionally **live-only** (session/VT now) to 
 Want even larger glyphs on a live console without changing `FONT=`? `setfont -d`
 doubles whatever face is loaded (horizontal + vertical).
 
-Install does **not** force the DRM udev rule — optional for single-GPU / VFIO
-hops only. Interactive `install.sh` asks y/N in the same TTY as Pillow/Terminus
-(default No). Arm later anytime:
-
-```sh
-omatty install-drm
-# or: ~/.config/omarchy/plugins/io.github.alxwolfenstein97.omatty/install.sh --with-drm-reapply
-```
-
 ## Fresh VM smoke test
 
 ```sh
@@ -264,11 +238,10 @@ omatty current
 omatty reapply   # sudo — same helper udev uses (active VT; greeter-safe)
 
 # Optional VFIO path:
-#   omatty install-drm
 #   ls /etc/udev/rules.d/99-omatty-reapply.rules /usr/local/lib/omatty/reapply
 
 # plugin add alone + reboot → quiet restores wiring only; run install.sh / arm-all for deps/hooks
-# ./uninstall.sh --yes → full teardown (optional DRM udev/helper, clear OmaTTY FONT= config, optional pkg drops if unused)
+# ./uninstall.sh --yes → full teardown (clears OmaTTY config, removes legacy DRM helper/rule if present, optional pkg drops if unused)
 # Interactive ./uninstall.sh → TTY prompts for optional pkg drop
 # Pillow drop with mangohud/goverlay installed → fails Required By; that is fine
 ```
@@ -277,14 +250,13 @@ omatty reapply   # sudo — same helper udev uses (active VT; greeter-safe)
 
 | Action | What happens |
 |--------|----------------|
-| `omarchy plugin disable …` | Shell service stops. No theme-set hook — last `FONT=` / DRM reapply udev stay. |
+| `omarchy plugin disable …` | Shell service stops. Live-only on 4.6; no boot-persistent font config is written by OmaTTY. |
 | `./uninstall.sh` then disable / remove | Menu, bashrc snippet, cache/state gone; OmaTTY-owned starship files removed (config dir kept if you left other files). Elevates `omatty clear` (clears OmaTTY-managed `FONT=`; on pre-4.6 also pins `default8x16` and refreshes boot image; `--yes` aborts plugin remove if that fails). Live gettys may keep the old face until reboot/reapply. Optional ledger `pkg drop`. |
 | `omarchy pkg drop python-pillow` | Optional — only if this install recorded pulling it; may fail/stay if something else still requires it. TTY y/N on uninstall. |
 | `omarchy pkg drop terminus-font` | Optional — only if this install recorded pulling it; may fail/stay if something else still requires it. |
 
 Quiet Service install (`--quiet`): restores already-armed wiring only
-(DRM udev only if already passwordless). Deps + menu consent + DRM reapply come
-from interactive `install.sh`, `--yes --with-drm-reapply`, or family
+Deps/menu consent come
 `arm-all-family.sh`. Menu + `rescanPlugins` so Appearance → Extenders → TTYFont shows without a
 manual shell restart.
 

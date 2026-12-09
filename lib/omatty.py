@@ -1576,18 +1576,6 @@ def cmd_clear(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_install_drm(_: argparse.Namespace) -> int:
-    """Opt-in DRM reapply udev — for single-GPU / VFIO hops only."""
-    installer = plugin_dir() / "install.sh"
-    if not installer.is_file():
-        note(f"missing {installer}")
-        return 1
-    result = subprocess.run(
-        ["bash", str(installer), "--with-drm-reapply"],
-        check=False,
-    )
-    return int(result.returncode)
-
 
 # ---------------------------------------------------------------------------
 # Appearance menu
@@ -1910,10 +1898,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     reapply.set_defaults(func=cmd_reapply)
 
-    sub.add_parser(
-        "install-drm",
-        help="Optional: install DRM card-add → setfont udev (single-GPU / VFIO); same as install.sh --with-drm-reapply",
-    ).set_defaults(func=cmd_install_drm)
 
     sub.add_parser("switcher", help="Open image picker; print chosen font id").set_defaults(
         func=cmd_switcher

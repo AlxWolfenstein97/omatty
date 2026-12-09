@@ -5,7 +5,7 @@
 # to a tiny default *before* SDDM/Hypr. systemd-vconsole-setup frequently
 # refuses ("All allocated virtual consoles are busy"). Direct setfont still
 # works — Appearance → Extenders → TTYFont already does that. This helper is the same poke,
-# for udev (DRM card add) and manual `omatty reapply`.
+# for manual `omatty reapply` (legacy DRM udev path removed).
 #
 # Default: setfont on the *active* VT only. A chvt sweep through tty1–6 makes
 # every getty fat, but it races SDDM (usually tty1) and breaks the greeter —
