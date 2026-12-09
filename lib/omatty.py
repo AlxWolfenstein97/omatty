@@ -1228,12 +1228,21 @@ def set_font(font_id: str, *, quiet: bool = False, dry_run: bool = False) -> int
     existing = read_vconsole()
     patched = patch_vconsole(existing, item["file"])
     if dry_run:
+        # Show the would-be vconsole patch for inspection; 4.6 live mode won't write it.
         sys.stdout.write(patched)
         return 0
 
-    write_vconsole(patched)
-    apply_setfont(item["file"])
-    refresh_initramfs(quiet=quiet)
+    managed_46 = omarchy_46_consolefont_managed()
+    if managed_46:
+        # Omarchy 4.6 provisions console fonts per display at boot/runtime.
+        # Keep this as a live apply only to avoid fighting boot provisioning.
+        live_ok = apply_setfont(item["file"])
+        if not live_ok and not quiet:
+            note(f"live setfont failed for {item['file']}")
+    else:
+        write_vconsole(patched)
+        apply_setfont(item["file"])
+        refresh_initramfs(quiet=quiet)
 
     state = paths()["state"]
     state.mkdir(parents=True, exist_ok=True)
@@ -1243,8 +1252,12 @@ def set_font(font_id: str, *, quiet: bool = False, dry_run: bool = False) -> int
     install_starship_tty(quiet=True)
 
     if not quiet:
-        note(f"vconsole.conf FONT={item['file']}")
-        note("switch to a real TTY (Ctrl+Alt+F3) to see it; starship TTY profile armed")
+        if managed_46:
+            note(f"applied {item['file']} live (Omarchy 4.6 manages console fonts on boot; not persisted)")
+            note("switch to a real TTY (Ctrl+Alt+F3) to see it; starship TTY profile armed")
+        else:
+            note(f"vconsole.conf FONT={item['file']}")
+            note("switch to a real TTY (Ctrl+Alt+F3) to see it; starship TTY profile armed")
     return 0
 
 
@@ -1436,6 +1449,14 @@ def pin_stock_font(text: str) -> str:
 def omarchy_46_consolefont_managed() -> bool:
     # Omarchy 4.6+ sizes console fonts per display at provisioning/runtime.
     # Don't pin default8x16 into vconsole.conf or require a stock UKI consolefont.
+    override = os.environ.get("OMATTY_OMARCHY_46_CONSOLEFONT")
+    if override == "1":
+        return True
+    if override == "0":
+        return False
+    # Fixture/test vconsole paths keep exercising portable patch logic.
+    if vconsole_path() != Path("/etc/vconsole.conf"):
+        return False
     return Path("/usr/share/omarchy/install/provisioning/console-font.sh").is_file() or shutil.which("omarchy-boot-rebuild") is not None
 
 
