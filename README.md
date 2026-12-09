@@ -1,3 +1,5 @@
+> **Deprecated.** Omarchy 4.6 ships and uses the Terminus console font itself, so OmaTTY is retired. TTY colors and the Starship TTY prompt live in [OmaVT](https://github.com/AlxWolfenstein97/omavt) now. This repo is archived and kept for reference.
+
 # OmaTTY
 
 **Omarchy themes your desktop. OmaTTY picks the console font behind
