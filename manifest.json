@@ -5,7 +5,7 @@
   "version": "1.0.19",
   "author": "AlxWolfenstein97",
   "license": "MIT",
-  "description": "Appearance \u2192 Extenders \u2192 TTYFont: preview and apply real TTY console fonts (vconsole.conf) with PSF mockups.",
+  "description": "Appearance \u2192 Extenders \u2192 TTYFont: preview and live-apply TTY console fonts with PSF mockups (Omarchy 4.6 live-only; pre-4.6 can persist vconsole.conf).",
   "homepage": "https://github.com/AlxWolfenstein97/omatty",
   "repository": "https://github.com/AlxWolfenstein97/omatty",
   "kinds": [

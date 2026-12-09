@@ -208,13 +208,20 @@ omarchy plugin enable io.github.alxwolfenstein97.omatty
 ```
 
 
+## Omarchy 4.6 status (important)
+
+- **Live apply works**: OmaTTY can still apply a console font to the current VT/session.
+- **Boot persistence is intentionally de-emphasized on Omarchy 4.6**: Omarchy 4.6 provisions console fonts per display during boot/startup, so a persisted OmaTTY `FONT=` fights the system. On 4.6, `omatty set` is live-only by design.
+- **Boot color flashes with OmaVT are expected**: OmaVT applies kernel VT colors early (cmdline), so you may see themed VT colors during boot transitions before Omarchy finishes console/font provisioning.
+- **Recommendation**: treat OmaTTY as a live/accessibility TTY-font helper on 4.6 (and use Omarchy's own console behavior for boot). If this remains messy across VM/greetd cases, deprecate/de-emphasize it in the family/theme blurbs.
+
 ## How it works
 
 1. `bin/omatty-switcher` renders PNGs into `~/.cache/omarchy/omatty/previews/`,
    busts the image-selector thumbnail cache, then opens `omarchy-menu-images`.
 2. On selection, the menu launches Omarchy’s floating terminal running `omatty-set`
-   (explicit sudo): patches `/etc/vconsole.conf`, restarts
-   `systemd-vconsole-setup`. Install / uninstall / arm-all / wipe use the same TTY.
+   (explicit sudo). On pre-4.6 systems it patches `/etc/vconsole.conf` and restarts
+   `systemd-vconsole-setup`. On Omarchy 4.6 it applies the font **live only** (no vconsole/boot-image write) because Omarchy 4.6 provisions console fonts at boot.
 3. Install also drops the Starship TTY profile + bashrc snippet.
 
 CLI:
@@ -232,7 +239,7 @@ omatty clear                # remove OmaTTY console font config (pre-4.6 also pi
 omatty current
 ```
 
-Encrypted/LUKS installs can bake console font into the boot image. `omatty set` and `omatty clear` rebuild the boot image when needed (Omarchy 4.6: `omarchy-boot-rebuild`; older Limine setups: `limine-mkinitcpio`/mkinitcpio fallback) — leave that sudo terminal open until it finishes. On Omarchy 4.6, `clear` removes OmaTTY's managed `FONT=` line instead of pinning `default8x16`, so Omarchy's per-display console font sizing can apply.
+On Omarchy 4.6, `omatty set` is intentionally **live-only** (session/VT now) to avoid fighting Omarchy's per-display boot console-font provisioning; reboot will follow Omarchy's console font behavior. On older (pre-4.6) systems, `omatty set` persists `FONT=` in `vconsole.conf` and rebuilds the boot image when needed (`limine-mkinitcpio`/mkinitcpio fallback). `omatty clear` removes OmaTTY-managed `FONT=` config; on pre-4.6 it also restores the stock default and refreshes boot image when needed.
 
 Want even larger glyphs on a live console without changing `FONT=`? `setfont -d`
 doubles whatever face is loaded (horizontal + vertical).

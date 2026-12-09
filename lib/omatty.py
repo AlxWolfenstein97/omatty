@@ -1236,7 +1236,8 @@ def set_font(font_id: str, *, quiet: bool = False, dry_run: bool = False) -> int
     if managed_46:
         # Omarchy 4.6 provisions console fonts per display at boot/runtime.
         # Keep this as a live apply only to avoid fighting boot provisioning.
-        live_ok = apply_setfont(item["file"])
+        # Avoid restarting vconsole-setup (it may reset fonts to system defaults).
+        live_ok = apply_setfont(item["file"], restart_vconsole_setup=False)
         if not live_ok and not quiet:
             note(f"live setfont failed for {item['file']}")
     else:
