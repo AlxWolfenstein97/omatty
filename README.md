@@ -1,72 +1,106 @@
 # OmaTTY
 
-> **Deprecated.** Omarchy 4.6 ships and uses the Terminus console font itself, so OmaTTY is retired. TTY colors and the Starship TTY prompt live in [OmaVT](https://github.com/AlxWolfenstein97/omavt) now. This repo stays open only to follow whatever Omarchy changes next, so the retirement build keeps cleaning up after itself.
-
-OmaTTY used to pick the console font behind Ctrl+Alt+F3 from an Appearance menu
-carousel of real PSF mockups, then write `FONT=` into `/etc/vconsole.conf`. It
-was built for low vision: big Terminus faces on HiDPI glass, where
-`default8x16` is too small to read.
+**Retired.** OmaTTY used to give the text console (`Ctrl + Alt + F3`) a bigger,
+readable Terminus font. Omarchy 4.6 now does that itself, so there's nothing
+left for OmaTTY to do. If you want your theme's colors on the console, use
+[OmaVT](https://github.com/AlxWolfenstein97/omavt).
 
 ![A console in Omarchy 4.6's own Terminus font, saying OmaTTY is retired](preview.png)
 
+## Have it installed? Remove it
+
+Paste this into a terminal. It asks for your password to clean up system
+files that older versions wrote:
+
+```bash
+~/.config/omarchy/plugins/io.github.alxwolfenstein97.omatty/uninstall.sh --yes
+```
+
+Then, if you'd like console colors and a console-friendly prompt, add
+[OmaVT](https://github.com/AlxWolfenstein97/omavt).
+
+## What it was
+
+OmaTTY was made for low vision: on sharp, high-resolution screens the
+console's default font is tiny. It showed real previews of a short list of
+Terminus fonts in the Appearance menu (the list idea came from archinstall's
+console font menu) and saved your pick as the console font.
+
 ## Why it's retired
 
-- **Omarchy 4.6 does the job itself.** It installs Terminus and sets the
-  console font per display at boot. A second tool writing `FONT=` would only
-  fight it.
-- **The rest moved to OmaVT.** [OmaVT](https://github.com/AlxWolfenstein97/omavt)
-  paints the console in your theme's colors and ships the TTY-safe Starship
-  prompt (plain `>` and `x` instead of glyphs a bitmap font can't draw).
+- **Omarchy 4.6 does the job itself.** It installs Terminus and picks the
+  console font size for each screen at boot. A second tool setting the font
+  would only fight it.
+- **The rest moved to OmaVT.** Theme colors on the console and the plain-text
+  prompt that a console can actually draw both live in OmaVT now.
 
-## If you still have it installed
+## Why the repo is still here
 
-Updating OmaTTY gets you a retirement build. It sets nothing up any more. On
-its next start it:
+Installed plugins update from this repository. If it were deleted or
+archived, everyone with an old OmaTTY would be stuck with a font setting
+fighting Omarchy's, and no way to get the cleanup. Keeping it open means an
+update hands them a **retirement build** that tidies up after itself. It's
+also why OmaTTY still has a marketplace card: people who find it there learn
+it's retired and where to go instead.
 
-- removes the Appearance → Extenders → TTYFont row,
-- drops its own Starship TTY prompt once OmaVT has written its copy, so you
-  are never left without one,
+On its next start, the retirement build:
+
+- removes OmaTTY's entry from the Appearance menu;
+- removes its console prompt, but only once OmaVT has put its own in place,
+  so you're never left without one;
 - sends one notification saying it's retired.
 
-To remove it completely, run its uninstaller from your home folder:
+It doesn't set anything up any more. The repo will keep following Omarchy's
+changes so that build keeps working.
 
-```sh
-~/.config/omarchy/plugins/io.github.alxwolfenstein97.omatty/uninstall.sh --yes
-```
+<details>
+<summary><strong>How it works</strong> (for marketplace review and the curious)</summary>
 
-That takes out everything older versions wrote: the `FONT=` line in
-`/etc/vconsole.conf`, the old console-font udev rule, the Starship TTY block in
-`~/.bashrc`, and its cache and state. It asks for sudo for the system files.
-With `--yes` it also drops `python-pillow` if OmaTTY's install pulled it in;
-pacman keeps it if something else still needs it. It leaves `terminus-font`
-alone, because Omarchy uses it. Then install OmaVT if
-you want TTY colors and the TTY prompt.
+### The retirement build
 
-## Check on Omarchy 4.6
+The shell service runs `install.sh --quiet` at every shell start. It runs
+`lib/omatty.py sunset`, which removes the Appearance > Extenders > TTYFont
+row and, only if `~/.bashrc` already has OmaVT's `# omavt:start` block,
+removes OmaTTY's Starship console block. Then it refreshes the menu and sends
+one `notify-send` notification (remembered in
+`~/.local/state/omarchy/omatty/sunset-notified`). Nothing else is written.
 
-On a fresh Omarchy 4.6 install, or one that has an old OmaTTY:
+The old command line (`omatty set`, `preview` and the rest) is still in
+`bin/` and `lib/` and still works if run by hand, but nothing runs it any
+more.
 
-```sh
+### What `uninstall.sh --yes` removes
+
+Everything older versions wrote:
+
+- the `FONT=` line OmaTTY put in `/etc/vconsole.conf`, and its console-font
+  udev rule (with `sudo`);
+- the Starship console block in `~/.bashrc` and its profile;
+- the Appearance menu row, cache and state;
+- `python-pillow`, only if OmaTTY's install pulled it in and nothing else
+  needs it;
+- the plugin itself.
+
+It leaves `terminus-font` alone, because Omarchy uses it.
+
+### Checking it on Omarchy 4.6
+
+```bash
 omarchy plugin add https://github.com/AlxWolfenstein97/omatty.git --enable
-# One "OmaTTY is retired" notification; no TTYFont row in Appearance → Extenders
+# One "OmaTTY is retired" notification; no TTYFont row under Appearance > Extenders
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.omatty/uninstall.sh --yes
-# Plugin gone; no FONT= line from OmaTTY in /etc/vconsole.conf
+# The plugin is gone, and no FONT= line from OmaTTY is left in /etc/vconsole.conf
 ```
 
-## Credits
+### Credits
 
-- Sibling extenders: [OmaBoot](https://github.com/AlxWolfenstein97/omaboot),
-  [OmaVT](https://github.com/AlxWolfenstein97/omavt),
-  [OmaOBS](https://github.com/AlxWolfenstein97/omaobs),
-  [OmaCursor](https://github.com/AlxWolfenstein97/omacursor),
-  [OmaHud](https://github.com/AlxWolfenstein97/omahud),
-  [Chroma](https://github.com/AlxWolfenstein97/chroma),
-  [OmaOffice](https://github.com/AlxWolfenstein97/omaoffice).
-- [archinstall](https://github.com/archlinux/archinstall)'s console font menu
-  gave the idea of a short, curated Terminus list.
-- [Omarchy](https://omarchy.org/), whose 4.6 console font made this plugin
+- [archinstall](https://github.com/archlinux/archinstall): its console font
+  menu gave the idea of a short Terminus list.
+- [Omarchy](https://omarchy.org/): its 4.6 console font made this plugin
   unnecessary.
+
+</details>
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
