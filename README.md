@@ -1,6 +1,6 @@
 # OmaTTY
 
-> **Deprecated.** Omarchy 4.6 ships and uses the Terminus console font itself, so OmaTTY is retired. TTY colors and the Starship TTY prompt live in [OmaVT](https://github.com/AlxWolfenstein97/omavt) now. This repo is archived and kept for reference.
+> **Deprecated.** Omarchy 4.6 ships and uses the Terminus console font itself, so OmaTTY is retired. TTY colors and the Starship TTY prompt live in [OmaVT](https://github.com/AlxWolfenstein97/omavt) now. This repo stays open only to follow whatever Omarchy changes next, so the retirement build keeps cleaning up after itself.
 
 OmaTTY used to pick the console font behind Ctrl+Alt+F3 from an Appearance menu
 carousel of real PSF mockups, then write `FONT=` into `/etc/vconsole.conf`. It
