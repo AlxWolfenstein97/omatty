@@ -36,8 +36,8 @@ console font menu) and saved your pick as the console font.
 
 ## Why the repo is still here
 
-Installed plugins update from this repository. If it were deleted or
-archived, everyone with an old OmaTTY would be stuck with a font setting
+Installed plugins update from this repository. If it were deleted, everyone
+with an old OmaTTY would be stuck with a font setting
 fighting Omarchy's, and no way to get the cleanup. Keeping it open means an
 update hands them a **retirement build** that tidies up after itself. It's
 also why OmaTTY still has a marketplace card: people who find it there learn
