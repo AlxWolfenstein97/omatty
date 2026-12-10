@@ -7,7 +7,7 @@ carousel of real PSF mockups, then write `FONT=` into `/etc/vconsole.conf`. It
 was built for low vision: big Terminus faces on HiDPI glass, where
 `default8x16` is too small to read.
 
-![OmaTTY's old Terminus 32 Bold mockup](preview.png)
+![A console in Omarchy 4.6's own Terminus font, saying OmaTTY is retired](preview.png)
 
 ## Why it's retired
 
