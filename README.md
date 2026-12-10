@@ -37,8 +37,7 @@ console font menu) and saved your pick as the console font.
 ## Why the repo is still here
 
 Installed plugins update from this repository. If it were deleted, everyone
-with an old OmaTTY would be stuck with a font setting
-fighting Omarchy's, and no way to get the cleanup. Keeping it open means an
+with an old OmaTTY would be stuck with a font setting fighting Omarchy's, and no way to get the cleanup. Keeping it open means an
 update hands them a **retirement build** that tidies up after itself. It's
 also why OmaTTY still has a marketplace card: people who find it there learn
 it's retired and where to go instead.
@@ -54,28 +53,39 @@ It doesn't set anything up any more. The repo will keep following Omarchy's
 changes so that build keeps working.
 
 <details>
-<summary><strong>How it works</strong> (for marketplace review and the curious)</summary>
+<summary><strong>What it did</strong> (for marketplace review and the curious)</summary>
 
-### The retirement build
+OmaTTY doesn't do any of this any more. This is what it did while it worked,
+for anyone reviewing the card or cleaning up an old install.
 
-The shell service runs `install.sh --quiet` at every shell start. It runs
-`lib/omatty.py sunset`, which removes the Appearance > Extenders > TTYFont
-row and, only if `~/.bashrc` already has OmaVT's `# omavt:start` block,
-removes OmaTTY's Starship console block. Then it refreshes the menu and sends
-one `notify-send` notification (remembered in
-`~/.local/state/omarchy/omatty/sunset-notified`). Nothing else is written.
+### The font picker
 
-The old command line (`omatty set`, `preview` and the rest) is still in
-`bin/` and `lib/` and still works if run by hand, but nothing runs it any
-more.
+**Appearance > Extenders > TTYFont** showed a picture per font: a console
+login drawn with that font's real bitmap glyphs, cropped the way a bigger
+console font really crops the screen. The list had 20 fonts: the stock
+`default8x16`, two broad kbd faces, and every Terminus size `terminus-font`
+ships, 12 to 32, regular and bold (there's no bold 12).
 
-### What `uninstall.sh --yes` removes
+### What it wrote
 
-Everything older versions wrote:
+- **The console font:** a `FONT=` line in `/etc/vconsole.conf`, between
+  `# omatty` markers, with `sudo`. Your keyboard layout lines were left alone.
+- **A reapply rule:** `/etc/udev/rules.d/99-omatty-reapply.rules` and
+  `/usr/local/lib/omatty/reapply` put the font back when the graphics driver
+  took over the console at boot, which resets it.
+- **A console prompt:** `~/.config/omarchy/omatty/starship-tty.toml`, a
+  Starship profile with plain characters a console font can draw, and a
+  marked block in `~/.bashrc` that used it only on a real console
+  (`/dev/tty*`). Graphical terminals kept Omarchy's prompt.
 
-- the `FONT=` line OmaTTY put in `/etc/vconsole.conf`, and its console-font
-  udev rule (with `sudo`);
-- the Starship console block in `~/.bashrc` and its profile;
+### What's left
+
+The retirement build only cleans up (the list above, under "Why the repo is
+still here"): it writes nothing and runs nothing else. `uninstall.sh --yes`
+removes everything older versions wrote:
+
+- the `FONT=` line and the reapply rule (with `sudo`);
+- the console prompt block in `~/.bashrc` and its profile;
 - the Appearance menu row, cache and state;
 - `python-pillow`, only if OmaTTY's install pulled it in and nothing else
   needs it;
