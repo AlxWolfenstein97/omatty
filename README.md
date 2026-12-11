@@ -49,8 +49,8 @@ On its next start, the retirement build:
   so you're never left without one;
 - sends one notification saying it's retired.
 
-It doesn't set anything up any more. The repo will keep following Omarchy's
-changes so that build keeps working.
+It doesn't set anything up any more. It only removes what OmaTTY itself
+wrote, so there's nothing left to keep up with.
 
 <details>
 <summary><strong>What it did</strong> (for marketplace review and the curious)</summary>
