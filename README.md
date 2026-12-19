@@ -102,6 +102,9 @@ omarchy plugin add https://github.com/AlxWolfenstein97/omatty.git --enable
 # The plugin is gone, and no FONT= line from OmaTTY is left in /etc/vconsole.conf
 ```
 
+`check.sh` runs the same cleanup against copies of the files an old OmaTTY
+wrote (`tests/fixture`), without touching your system.
+
 ### Credits
 
 - [archinstall](https://github.com/archlinux/archinstall): its console font

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.alxwolfenstein97.omatty",
   "name": "OmaTTY",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "AlxWolfenstein97",
   "license": "MIT",
   "description": "Retired: Omarchy 4.6 ships the Terminus console font itself. TTY colors and the Starship TTY prompt moved to OmaVT.",

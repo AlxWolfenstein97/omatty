@@ -1,0 +1,7 @@
+{
+  "appearance.extenders": {"icon": "󰏘", "label": "Extenders"},
+
+  // omatty:start
+  "appearance.extenders.ttyfont": {"icon": "󰯃", "label": "TTYFont", "aliases": ["ttyfont", "vtfont", "font", "tty", "console", "vconsole", "terminus", "psf"], "description": "Preview console fonts (Terminus + stock) and set FONT= in vconsole.conf (sudo)", "action": "font=\"$(/home/user/.config/omarchy/plugins/io.github.alxwolfenstein97.omatty/bin/omatty-switcher)\"; [[ -n $font ]] && omarchy-launch-floating-terminal-with-presentation \"/home/user/.config/omarchy/plugins/io.github.alxwolfenstein97.omatty/bin/omatty-set $(printf %q \"$font\")\""},
+  // omatty:end
+}

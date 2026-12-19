@@ -1,0 +1,17 @@
+[[ $- != *i* ]] && return
+
+
+# omatty:start
+# Prefer the TTY-safe starship profile on real virtual consoles so Omarchy's
+# desktop glyphs (❯ ✗ ⇡  …) do not render as tofu under bitmap console fonts.
+if [[ -z ${STARSHIP_CONFIG:-} ]]; then
+  _omatty_tty="$(tty 2>/dev/null || true)"
+  if [[ ${_omatty_tty} == /dev/tty* ]]; then
+    export STARSHIP_CONFIG="${OMATTY_STARSHIP:-/home/user/.config/omarchy/omatty/starship-tty.toml}"
+  fi
+  unset _omatty_tty
+fi
+# omatty:end
+
+source "$OMARCHY_PATH/default/bash/rc"
+alias ll='ls -la'
