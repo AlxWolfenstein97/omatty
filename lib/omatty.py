@@ -205,9 +205,18 @@ def note(msg: str) -> None:
 
 
 def atomic_write(path: Path, content: str | bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    """Replace a file in one step. A link is followed and the file it points
+    at is replaced, so a dotfile kept in a dotfiles folder stays linked, and
+    an existing file keeps its permissions."""
+    target = Path(os.path.realpath(path))
     try:
+        mode = target.stat().st_mode & 0o7777
+    except OSError:
+        mode = 0o644
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=f".{target.name}.", dir=target.parent)
+    try:
+        os.fchmod(fd, mode)
         if isinstance(content, bytes):
             with os.fdopen(fd, "wb") as handle:
                 handle.write(content)
@@ -218,7 +227,7 @@ def atomic_write(path: Path, content: str | bytes) -> None:
                 handle.write(content)
                 handle.flush()
                 os.fsync(handle.fileno())
-        os.replace(tmp, path)
+        os.replace(tmp, target)
     finally:
         try:
             os.unlink(tmp)

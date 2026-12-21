@@ -51,5 +51,8 @@ if command -v omarchy >/dev/null 2>&1; then
   omarchy plugin validate "$here" >/dev/null 2>&1 && pass "omarchy plugin validate" || bad "omarchy plugin validate"
 fi
 
+python3 "$here/tests/atomic_write_links.py" "$here/lib/omatty.py" >/dev/null \
+  && pass "edits keep dotfile links and permissions" || bad "edits keep dotfile links and permissions"
+
 (( fail )) && { echo "omatty check: FAILED"; exit 1; }
 echo "omatty check: all good"
